@@ -56,17 +56,22 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30771556,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43803256,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=dc0b98b01f7cd2a5';
+const packUrl='data.bin?rev=462c9a1c14f8e0ef';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
 const saveKey='personal.web.run.v1';
 const factorKey='personal.web.factors.v1';
+const achievementKey='personal.web.achievements.v1';
+window.PersonalAchievements={
+ read(){try{return localStorage.getItem(achievementKey)||'';}catch(_){return '';}},
+ write(value){try{localStorage.setItem(achievementKey,value);return true;}catch(_){return false;}}
+};
 const factorStore={
  read(){try{return localStorage.getItem(factorKey)||'';}catch(_){return '';}},
  write(value){try{localStorage.setItem(factorKey,value);return true;}catch(_){return false;}}
@@ -94,7 +99,7 @@ window.addEventListener('hashchange',()=>location.reload());
  if(!/^[a-f0-9]{64}$/i.test(fragment))return;
  const raw=Uint8Array.from(fragment.match(/../g),v=>parseInt(v,16));
  privateKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const bytes=Uint8Array.from(atob('3YR40vvJ9qIZExLn57WTy3GCrU3qql+35QMSeg5UJdC7HwNV5SETNfV1R2syQ+3gu1l5OuFLYu1kanpr5xHfzljVbUxYWs7/h29rZFCHpcn60VJR1/FlCpz88hGOQPXIwHSB0Kmbg7G4rylBmWr/XixB0SRk6IsfNWwLKFcEnun91fXcYkhi/unzlaS9PX50mwMMXT1wzsXeXrlK'),c=>c.charCodeAt(0));
+ const bytes=Uint8Array.from(atob('yQ/eFpGBuIZNXoxBeMA9MOJWizjCbR/5t0I4Glpl0CtTyueA1HVWD6ITCzqe3wUpXSXgPYOCH8DDpc1U6RauWOV45knRz2/am5kWyAuCa4m5vo+xpYnPlVeExU8zaZXfagcQcrWW6HaRhRt9QvRIYJLCYE6Gm0mePJz1lImO64+py5HwF7CGbd3bB7C//6WaKX0ymRGa+uoB8YQ6'),c=>c.charCodeAt(0));
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta')));
  window[saveAlias]=runStore;
  window[factorAlias]=factorStore;
