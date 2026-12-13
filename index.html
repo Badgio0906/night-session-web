@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Private Player</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark;--paper:#f2efea;--muted:#b7b7c6;--rose:#fa3259;--dark:#080912}
+body {margin:0;background:#05060b;color:var(--paper);font-family:system-ui,-apple-system,"Yu Gothic UI",sans-serif;overflow:hidden;overscroll-behavior:none}
+#screen {position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);display:flex;align-items:center;justify-content:center;container-type:size}
+canvas {display:block;width:min(100cqw,177.7778cqh);height:min(56.25cqw,100cqh);outline:0;touch-action:none;-webkit-tap-highlight-color:transparent;background:#080911}
+@supports not (width:1cqw){canvas{width:min(100vw,177.7778vh);height:min(56.25vw,100vh)}}
+#boot {position:fixed;inset:0;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(26px,env(safe-area-inset-left));background:radial-gradient(ellipse at 86% 12%,#481625 0,transparent 50%),linear-gradient(146deg,#0c101b 33%,#171020 77%,#0a0c15);overflow:auto}
+#boot::before {content:"";position:fixed;inset:0;pointer-events:none;opacity:.25;background:repeating-linear-gradient(124deg,transparent 0 65px,#a842581f 66px 67px,transparent 69px 140px)}
+.panel {position:relative;width:min(790px,100%);border-left:3px solid var(--rose);padding:4px 0 4px clamp(18px,4vw,48px)}
+.kicker {font-weight:800;letter-spacing:.18em;font-size:clamp(11px,1.5vw,14px);color:#fb8b9c}
+h1 {font-family:Impact,"Arial Black",sans-serif;font-size:clamp(48px,11vw,116px);font-style:italic;letter-spacing:-.05em;line-height:.96;margin:.12em 0 .18em;color:var(--paper)}
+h1 span {color:var(--rose)}
+h2 {margin:12px 0;font-size:clamp(18px,3.2vw,26px)} p {font-size:clamp(14px,2.1vw,17px);line-height:1.55;margin:.6em 0;color:var(--muted)}
+.route {display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#e3d6dc;font-weight:650;font-size:clamp(12px,1.7vw,16px)}
+.route i {color:var(--rose);font-style:normal}
+button {cursor:pointer;touch-action:manipulation;border:1px solid #fb607d;background:#cc2044;color:white;min-height:46px;font-weight:bold;padding:0 25px;border-radius:3px;font-size:16px}
+button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabled {cursor:wait}
+#controls {display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin-top:17px}
+#meter {width:min(100%,550px);height:5px;background:#3c2737;margin-top:19px;overflow:hidden}#fill {width:3%;height:100%;background:var(--rose);transition:width .15s linear}
+#info {font-size:13px;color:#d9cbd0;min-height:1.5em}#rotate {position:fixed;bottom:max(5%,env(safe-area-inset-bottom));left:6%;right:6%;text-align:center;color:#c6bdc4;display:none}
+#rotate strong {display:block;color:#f193a2;letter-spacing:.12em;font-size:14px}#rotate small {font-size:13px}
+[hidden]{display:none!important}
+@media(orientation:portrait) and (pointer:coarse){body.playing #rotate{display:block}}
+@media(max-height:450px){.panel{padding-top:0;padding-bottom:0}h1{font-size:clamp(45px,14vh,68px)}h2{margin:5px 0}.route{gap:9px}#controls{margin-top:9px}#meter{margin-top:11px}#info{margin:3px 0}}
+</style>
+
+
+
+</head>
+<body>
+<div id="screen"><canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="ゲーム画面">WebGL 2 対応ブラウザが必要です。</canvas></div>
+<aside id="rotate"><strong>横向きで大きく表示</strong><small>端末の画面回転ロックを解除して横にしてください。</small></aside>
+<main id="boot"><div class="panel">
+
+<div class="kicker">PRIVATE PLAYER</div>
+<h2>個人用プレイヤー</h2>
+<p id="lead">専用リンクで開いてください。</p>
+<div id="controls"><button id="enter" type="button">ゲームを読み込む　▸</button></div>
+<div id="meter" role="progressbar" aria-label="ゲームの読み込み" aria-valuemin="0" aria-valuemax="100" hidden><div id="fill"></div></div>
+<p id="info" role="status" aria-live="polite">この端末に進行を保存します。</p>
+<small><a href="LICENSE.txt" target="_blank" rel="noopener">Godot Engine · MIT</a></small></div></main>
+<noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。</noscript>
+<script src="index.js"></script>
+<script>
+'use strict';
+const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":30771556,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+config.canvasResizePolicy=0;
+config.canvas=canvas;
+// Keep the virtual pack name unchanged, but request a new URL on each release.
+const pack=config.executable+'.pck';
+const packUrl='data.bin?rev=dc0b98b01f7cd2a5';
+config.fileSizes[packUrl]=config.fileSizes[pack];
+const threaded=false;
+// A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
+const saveKey='personal.web.run.v1';
+const factorKey='personal.web.factors.v1';
+const factorStore={
+ read(){try{return localStorage.getItem(factorKey)||'';}catch(_){return '';}},
+ write(value){try{localStorage.setItem(factorKey,value);return true;}catch(_){return false;}}
+};
+const runStore={status(label){canvas.setAttribute("aria-label",label);},read(){try{return localStorage.getItem(saveKey)||'';}catch(_){return '';}},
+ write(value){try{localStorage.setItem(saveKey,value);return true;}catch(_){return false;}},
+ clear(){try{localStorage.removeItem(saveKey);return true;}catch(_){return false;}}};
+
+let privateKey;
+async function unseal(bytes,purpose) {
+ const params={name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(purpose)};
+ return crypto.subtle.decrypt(params,privateKey,bytes.subarray(12));
+}
+async function loadPack(engine) {
+ const response=await fetch(packUrl,{credentials:'omit'});
+ if(!response.ok)throw Error('データを取得できません。');
+ const packed=await unseal(new Uint8Array(await response.arrayBuffer()),'pack');
+ await engine.preloadFile(packed,pack);
+}
+enter.disabled=true;
+enter.hidden=true;
+window.addEventListener('hashchange',()=>location.reload());
+(async()=>{
+ const fragment=location.hash.slice(1);
+ if(!/^[a-f0-9]{64}$/i.test(fragment))return;
+ const raw=Uint8Array.from(fragment.match(/../g),v=>parseInt(v,16));
+ privateKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const bytes=Uint8Array.from(atob('3YR40vvJ9qIZExLn57WTy3GCrU3qql+35QMSeg5UJdC7HwNV5SETNfV1R2syQ+3gu1l5OuFLYu1kanpr5xHfzljVbUxYWs7/h29rZFCHpcn60VJR1/FlCpz88hGOQPXIwHSB0Kmbg7G4rylBmWr/XixB0SRk6IsfNWwLKFcEnun91fXcYkhi/unzlaS9PX50mwMMXT1wzsXeXrlK'),c=>c.charCodeAt(0));
+ const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta')));
+ window[saveAlias]=runStore;
+ window[factorAlias]=factorStore;
+ document.title=name;
+ document.querySelector('h2').textContent=name;
+ document.getElementById('lead').textContent='スマートフォンやタブレットは横向きでご利用ください。';
+ enter.disabled=false;
+ enter.hidden=false;
+})().catch(()=>{info.textContent='専用リンクを確認してください。';});
+
+let busy=false;
+function failure(reason){
+ console.error('Player boot',reason); busy=false; info.textContent=String(reason); enter.hidden=false; enter.disabled=false; enter.textContent='再読み込み'; enter.onclick=()=>location.reload();
+}
+enter.onclick=async function(){
+ if(busy)return; busy=true;enter.disabled=true;enter.textContent='読み込み中…';meter.hidden=false;
+ info.textContent='初回は少し時間がかかります。通信環境をご確認ください。';
+ try{
+  if(typeof Engine==='undefined')throw Error('ゲーム本体を取得できません。インターネット接続を確認してください。');
+  const missing=Engine.getMissingFeatures({threads:threaded});
+  if(missing.length)throw Error('このブラウザでは起動できません。WebGL 2・WebAssembly対応ブラウザでお試しください。 '+missing.join(', '));
+  // Unlock Web Audio during the actual tap, before awaiting the game download.
+  try {
+   const Context=window.AudioContext||window.webkitAudioContext;
+   const audio=new Context();
+   window.privateAudioContext=audio;
+   audio.resume().catch(()=>{});
+  } catch(e) { console.warn('Audio setup',e); }
+  let pct=-1;
+  const engine=new Engine({...config,onProgress(done,total){if(total>0){const n=Math.min(100,Math.floor(100*done/total));if(n===pct)return;pct=n;fill.style.width=Math.max(3,n)+'%';meter.setAttribute('aria-valuenow',String(n));info.textContent=n<100?'ゲーム素材を読み込み中　'+n+'%':'ゲームを準備しています…';}}});
+  await Promise.all([engine.init(config.executable),loadPack(engine)]);
+  await engine.start({args:['--main-pack',pack,...config.args]});
+  canvas.focus({preventScroll:true});boot.hidden=true;document.body.classList.add('playing');
+ }catch(err){failure(err&&err.message||err);}
+};
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+</script>
+</body></html>
+
