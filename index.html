@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
+<link rel="icon" href="data:,">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
@@ -56,12 +57,12 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44889492,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44900772,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=8fe167d575c646ce';
+const packUrl='data.bin?rev=4f6e1162c4442d4c';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -99,7 +100,7 @@ window.addEventListener('hashchange',()=>location.reload());
  if(!/^[a-f0-9]{64}$/i.test(fragment))return;
  const raw=Uint8Array.from(fragment.match(/../g),v=>parseInt(v,16));
  privateKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const bytes=Uint8Array.from(atob('UvUwMRL4422yOfd9OSqPdRN57iWDzGWV43cqK8/1vnSThEairNVCk817eGaGIWLlRVA/gtCsJRhXuGgQ6qiWoZZgSRjkcUBudN2KK+Kxeq34/AKjs1sXveeQrQ/QnY9z5tP6CQlyT/MxhGFxqOQ4oqzG32zJNaG4UqK6W/7UmUhlXu6U+K+lLrD++NsV+Qki0Kl6P9498vUvgNCS'),c=>c.charCodeAt(0));
+ const bytes=Uint8Array.from(atob('r+0Y2t79L/2YnLbd05JAz9ap0ndfUvzvSdS175ImrAa1VgvyQuTSuRxMTblKRMV33jXspg0Lqcjhxb+q386oZOXmDd4yngwXItWD0wtnh0uv86inlrXuKN5b1UKDWCdMEUnTgf+WceeCvWUlaM7ouE4lKkWggZwCrij83Za0pKD9d/W53Vfroloi1CwloE8bp8DtVME/oeaI5/fa'),c=>c.charCodeAt(0));
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta')));
  window[saveAlias]=runStore;
  window[factorAlias]=factorStore;
@@ -135,6 +136,14 @@ enter.onclick=async function(){
   canvas.focus({preventScroll:true});boot.hidden=true;document.body.classList.add('playing');
  }catch(err){failure(err&&err.message||err);}
 };
+canvas.addEventListener('webglcontextlost',()=>{
+ if(boot.hidden){
+  boot.hidden=false;
+  meter.hidden=true;
+  document.body.classList.remove('playing');
+  failure('画面の描画が中断されました。「再読み込み」で、保存されたところから再開できます。');
+ }
+});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 </script>
 </body></html>
