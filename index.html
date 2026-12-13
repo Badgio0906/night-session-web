@@ -35,6 +35,20 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 [hidden]{display:none!important}
 @media(orientation:portrait) and (pointer:coarse){body.playing #rotate{display:block}}
 @media(max-height:450px){.panel{padding-top:0;padding-bottom:0}h1{font-size:clamp(45px,14vh,68px)}h2{margin:5px 0}.route{gap:9px}#controls{margin-top:9px}#meter{margin-top:11px}#info{margin:3px 0}}
+#wide {background:#1a1e2f;border-color:#747b96}
+#enter[hidden] ~ * {display:none}
+#sizeHelp {max-width:min(86vw,460px);padding:20px;color:var(--paper);background:#161927;border:1px solid #82889f;border-radius:6px}
+#sizeHelp::backdrop {background:#050610ce}
+#sizeHelp p {color:var(--paper)}
+@supports(height:100dvh){
+ #screen {bottom:auto;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+}
+@media(max-height:360px){
+ #boot {padding-block:8px}
+ #boot h1,.route,.kicker {display:none}
+ #controls {gap:8px}
+ #controls button {padding-inline:14px}
+}
 </style>
 
 
@@ -48,21 +62,22 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <div class="kicker">PRIVATE PLAYER</div>
 <h2>個人用プレイヤー</h2>
 <p id="lead">専用リンクで開いてください。</p>
-<div id="controls"><button id="enter" type="button">ゲームを読み込む　▸</button></div>
+<div id="controls"><button id="enter" type="button">ゲームを読み込む　▸</button><button type="button" id="wide">全画面で開始</button></div>
 <div id="meter" role="progressbar" aria-label="ゲームの読み込み" aria-valuemin="0" aria-valuemax="100" hidden><div id="fill"></div></div>
 <p id="info" role="status" aria-live="polite">この端末に進行を保存します。</p>
 <small><a href="LICENSE.txt" target="_blank" rel="noopener">Godot Engine · MIT</a></small></div></main>
+<dialog id="sizeHelp"><strong>画面を大きくするには</strong><p>このブラウザでは自動で全画面にできません。iPhoneのSafariでは、アドレスバーのページメニューから「ツールバーを非表示」を選び、横向きにしてください。</p><form method="dialog"><button>閉じる</button></form></dialog>
 <noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。</noscript>
 <script src="index.js"></script>
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44913352,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":44913544,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=33dc56c070ff4bf7';
+const packUrl='data.bin?rev=f24931bcbf1e1728';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -77,7 +92,31 @@ const factorStore={
  read(){try{return localStorage.getItem(factorKey)||'';}catch(_){return '';}},
  write(value){try{localStorage.setItem(factorKey,value);return true;}catch(_){return false;}}
 };
-const runStore={status(label){canvas.setAttribute("aria-label",label);},read(){try{return localStorage.getItem(saveKey)||'';}catch(_){return '';}},
+const wide=document.getElementById('wide'), sizeHelp=document.getElementById('sizeHelp');
+const root=document.documentElement;
+const requestWide=root.requestFullscreen||root.webkitRequestFullscreen;
+const supportsWide=!!requestWide&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const isWide=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function showSizeHelp(){
+ if(!sizeHelp.open) sizeHelp.showModal();
+}
+async function toggleWide(){
+ try {
+  if(isWide())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else if(!supportsWide)showSizeHelp();
+  else if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+  else await root.webkitRequestFullscreen();
+ }catch(_){showSizeHelp();}
+}
+if(!supportsWide)wide.textContent='画面を大きくする方法';
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)wide.hidden=true;
+wide.onclick=()=>{
+ if(busy||enter.disabled||enter.hidden)return;
+ if(!supportsWide){showSizeHelp();return;}
+ if(!isWide())toggleWide();
+ enter.click();
+};
+const runStore={toggleWide,status(label){canvas.setAttribute("aria-label",label);},read(){try{return localStorage.getItem(saveKey)||'';}catch(_){return '';}},
  write(value){try{localStorage.setItem(saveKey,value);return true;}catch(_){return false;}},
  clear(){try{localStorage.removeItem(saveKey);return true;}catch(_){return false;}}};
 
@@ -100,7 +139,7 @@ window.addEventListener('hashchange',()=>location.reload());
  if(!/^[a-f0-9]{64}$/i.test(fragment))return;
  const raw=Uint8Array.from(fragment.match(/../g),v=>parseInt(v,16));
  privateKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const bytes=Uint8Array.from(atob('Pi3LM2THqBaoFdvbFVOT5OR71qs+AEf+e1bCECmjXgEu3RSLRX7aiVFSJQ8r/xtcrhueIHiFiMQSjiru0FdX+q7q5k4ZSVfR+G7VIdyhJWwoKFP3fTd+b9+c7Dz8vk1+CFlszIK+AUjikLVnP6rFL4sAew1SiW0qcbHPfaDh3cBk5EN3zzCHQXSaObzpgIicccXP9S/ovYd7GRJl'),c=>c.charCodeAt(0));
+ const bytes=Uint8Array.from(atob('kHYIaD0RIG1OhsmF8l9R+llE411hbO5nuClSja9AXI/FtVbp7QaPv3k7yLeKVEGzGHfpAXygAsu1LtGhiBqVJ5XDBPVFWItSZfeSHh8+LrmAKl45ONISpMdfMwWrOKEMR573VEU42l8gNCPG7NzWjIx6h7/nuAeDL7/7J1JLGyR7lbimvHidimDjIViPjTHgEtKgalfq/D0GwhxN'),c=>c.charCodeAt(0));
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta')));
  window[saveAlias]=runStore;
  window[factorAlias]=factorStore;
@@ -116,7 +155,7 @@ function failure(reason){
  console.error('Player boot',reason); busy=false; info.textContent=String(reason); enter.hidden=false; enter.disabled=false; enter.textContent='再読み込み'; enter.onclick=()=>location.reload();
 }
 enter.onclick=async function(){
- if(busy)return; busy=true;enter.disabled=true;enter.textContent='読み込み中…';meter.hidden=false;
+ if(busy)return; busy=true;wide.hidden=true;enter.disabled=true;enter.textContent='読み込み中…';meter.hidden=false;
  info.textContent='初回は少し時間がかかります。通信環境をご確認ください。';
  try{
   if(typeof Engine==='undefined')throw Error('ゲーム本体を取得できません。インターネット接続を確認してください。');
