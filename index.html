@@ -98,12 +98,12 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":83666128,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":83669248,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=649c3d1e40df44aa';
+const packUrl='data.bin?rev=f9b509f933774943';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -210,10 +210,10 @@ async function unlockPlayer(text,manual){
  if(!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(token))throw Error();
  let raw=Uint8Array.from(token.match(/../g),v=>parseInt(v,16));
  if(raw.length===16){
-  raw=await unseal(decode64('9VzhSRvkkS68aEzeCETEWjkBm6oslSLWIP41Md0lhqMYBKKrbTMeF4dFezOHJRryvaJ0b4MTag/PY0DR'),'mobile-v1',await importAccess(raw));
+  raw=await unseal(decode64('buaZVyQCW1RmbX8mTlMM/ERJt2LrY8kuEpzww7VxG99tjt6JNMbag6P3xiArYwKM8cLOU7Nuf+4YKnuR'),'mobile-v1',await importAccess(raw));
  }
  const key=await importAccess(raw);
- const bytes=decode64('sq51ZJHIYCd1rFpxjP/q4gdM3x7WMgGwIZXFFepdFsAd4MaEXYDBE+KavpTR2PplGf6BSseVhWQLOwsbOAcjI9YUQkMUuqdOzaA0svks8XlPTW/j4v6VaMiqoRj6Ada9MeJxNad6vji1YkA6/hC8kfuk0A==');
+ const bytes=decode64('iAgwDuC6KfCEMGZKjg8SxzmAmW56wUEyPmekyGcQsm6uBAH3mLAa+LeTp6mRXkqr66+OlIznOYcEJNgmgHT2EnCleFcxxtc2VHJCX3aAyzBwV5mCEapLnyZX8PB8KJ9zFi053GYhojExX6zPIm+OzFcTLQ==');
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta',key)));
  privateKey=key;
  if(manual){
