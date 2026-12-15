@@ -40,6 +40,12 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 #sizeHelp {max-width:min(86vw,460px);padding:20px;color:var(--paper);background:#161927;border:1px solid #82889f;border-radius:6px}
 #sizeHelp::backdrop {background:#050610ce}
 #sizeHelp p {color:var(--paper)}
+#recovery {position:fixed;z-index:4;inset:0;background:#03050bbe;display:grid;place-items:center;padding:14px;overflow:auto;touch-action:pan-y}
+#recovery div {max-width:28em;padding:20px;border:1px solid #82889f;background:#101522;border-radius:6px}
+#recovery strong {color:#f5d190;font-size:1.15em}
+#recovery p {margin:12px 0 18px;color:var(--paper);line-height:1.55}
+#recovery #lastStep {color:#80dbd5;font-size:.92em}
+#recovery button {min-height:44px;touch-action:manipulation}
 @supports(height:100dvh){
  #screen {bottom:auto;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
@@ -82,18 +88,22 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <div id="meter" role="progressbar" aria-label="ゲームの読み込み" aria-valuemin="0" aria-valuemax="100" hidden><div id="fill"></div></div>
 <p id="info" role="status" aria-live="polite">この端末に進行を保存します。</p>
 <small><a href="LICENSE.txt" target="_blank" rel="noopener">Godot Engine · MIT</a></small></div></main>
+<aside id="recovery" role="alert" hidden><div><strong>ゲームの応答が途切れました</strong>
+<p id="lastStep" hidden></p>
+<p>応答が戻れば、この表示は消えます。中断記録がある場合は、再読み込み後に「つづきから」で最後の保存地点に戻れます。</p>
+<button type="button" id="resumePage">再読み込み</button></div></aside>
 <dialog id="sizeHelp"><strong>画面を大きくするには</strong><p>このブラウザでは自動で全画面にできません。iPhoneのSafariでは、アドレスバーのページメニューから「ツールバーを非表示」を選び、横向きにしてください。</p><form method="dialog"><button>閉じる</button></form></dialog>
 <noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。</noscript>
 <script src="index.js"></script>
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":83632096,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":83666128,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=7b0b9cced3e73a0a';
+const packUrl='data.bin?rev=649c3d1e40df44aa';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -133,7 +143,45 @@ wide.onclick=()=>{
  if(!isWide())toggleWide();
  enter.click();
 };
-const runStore={toggleWide,status(label){canvas.setAttribute("aria-label",label);},read(){try{return localStorage.getItem(saveKey)||'';}catch(_){return '';}},
+// The recovery control is independent of the Godot canvas and never writes a
+// checkpoint. Ignore background throttling and wait for the first drawn frame.
+const recovery=document.getElementById('recovery');
+const lastStep=document.getElementById('lastStep');
+let lastFrame=null, action=null;
+// Only stage, turn, position in hand and a short phase label. No history,
+// persistence, requests or access to the player's checkpoint.
+window.PlayerTrace={mark(step,stage,turn,slot){
+ if(slot!==0)action={stage,turn,slot,step};
+ else if(action)action.step=step;
+}};
+function actionNote(){
+ if(!action)return '';
+ const {stage,turn,slot,step}=action;
+ const source=slot>0?'手札'+slot+'枚目':'捕食';
+ return '第'+stage+'戦　ターン'+turn+'　'+source+'　／　最後の処理　'+step;
+}
+function resetTimer(){
+ lastFrame=performance.now();
+ recovery.hidden=true;
+ lastStep.hidden=true;
+ lastStep.textContent='';
+}
+function frameSeen(playing){
+ if(!playing)action=null;
+ resetTimer();
+}
+function checkFrames(){
+ if(boot.hidden&&!document.hidden&&recovery.hidden&&lastFrame!==null&&performance.now()-lastFrame>8000){
+  lastStep.textContent=actionNote();
+  lastStep.hidden=!lastStep.textContent;
+  recovery.hidden=false;
+ }
+}
+document.getElementById('resumePage').addEventListener('click',()=>location.reload());
+document.addEventListener('visibilitychange',()=>{if(lastFrame!==null)resetTimer();});
+window.addEventListener('pageshow',()=>{if(lastFrame!==null)resetTimer();});
+setInterval(checkFrames,1000);
+const runStore={toggleWide,status(label,playing){frameSeen(playing);if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute("aria-label",label);},read(){try{return localStorage.getItem(saveKey)||'';}catch(_){return '';}},
  write(value){try{localStorage.setItem(saveKey,value);return true;}catch(_){return false;}},
  readBook(){try{return localStorage.getItem(bookKey)||'';}catch(_){return '';}},
  writeBook(value){try{localStorage.setItem(bookKey,value);return true;}catch(_){return false;}},
@@ -162,10 +210,10 @@ async function unlockPlayer(text,manual){
  if(!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(token))throw Error();
  let raw=Uint8Array.from(token.match(/../g),v=>parseInt(v,16));
  if(raw.length===16){
-  raw=await unseal(decode64('9KJvnxgimDmse++iQPHQfLvDNmncbtXCq79Cnvd2ytQFc0vBMqrzw4r+JottjrCW9ydK83OnLaTbzolZ'),'mobile-v1',await importAccess(raw));
+  raw=await unseal(decode64('9VzhSRvkkS68aEzeCETEWjkBm6oslSLWIP41Md0lhqMYBKKrbTMeF4dFezOHJRryvaJ0b4MTag/PY0DR'),'mobile-v1',await importAccess(raw));
  }
  const key=await importAccess(raw);
- const bytes=decode64('iDS+pwtaalZu+QEMp2HzCq5dhi0URc4Hdk10Jj35IOUlYPLIkCVSqrLAgbG79N3fGwTG4SGACmXVGf9GFlkRgpnZDqFJTdiaRwKdnEkcq7Q3i0aVeOiPylkRgzgRL3RAp+MnSxjFcKVEKgkDjjeMp2Cv9g==');
+ const bytes=decode64('sq51ZJHIYCd1rFpxjP/q4gdM3x7WMgGwIZXFFepdFsAd4MaEXYDBE+KavpTR2PplGf6BSseVhWQLOwsbOAcjI9YUQkMUuqdOzaA0svks8XlPTW/j4v6VaMiqoRj6Ada9MeJxNad6vji1YkA6/hC8kfuk0A==');
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta',key)));
  privateKey=key;
  if(manual){
@@ -229,10 +277,11 @@ enter.onclick=async function(){
 };
 canvas.addEventListener('webglcontextlost',()=>{
  if(boot.hidden){
+  recovery.hidden=true;
   boot.hidden=false;
   meter.hidden=true;
   document.body.classList.remove('playing');
-  failure('画面の描画が中断されました。「再読み込み」で、保存されたところから再開できます。');
+  failure('画面の描画が中断されました。「再読み込み」で、保存されたところから再開できます。 '+actionNote());
  }
 });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
