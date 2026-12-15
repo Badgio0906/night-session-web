@@ -49,6 +49,14 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
  #controls {gap:8px}
  #controls button {padding-inline:14px}
 }
+
+#mobile {max-width:520px;font-size:15px}
+#mobile .unlock {display:flex;gap:8px;margin-top:12px}
+#mobile input {min-width:0;flex:1;min-height:46px;background:#101422;color:var(--paper);border:1px solid #747b96;border-radius:3px;padding:0 10px;font-size:16px}
+#mobile input:focus {outline:2px solid #ffdb89}
+#mobile input::placeholder {color:#aaaabb;font-size:14px}
+#mobile button {padding:0 16px}
+#notice {color:#ffaebd;margin:4px 0;font-size:14px}
 </style>
 
 
@@ -62,6 +70,14 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <div class="kicker">PRIVATE PLAYER</div>
 <h2>個人用プレイヤー</h2>
 <p id="lead">専用リンクで開いてください。</p>
+<form id="mobile" autocomplete="off" hidden>
+ <label for="access">専用リンクか、予備コードを貼り付けてください。</label>
+ <div class="unlock">
+  <input id="access" type="password" autocapitalize="none" spellcheck="false" autocomplete="off" enterkeyhint="go" maxlength="512" placeholder="専用リンク または 予備コード" required>
+  <button type="submit">開く</button>
+ </div>
+ <p id="notice" role="alert"></p>
+</form>
 <div id="controls"><button id="enter" type="button">ゲームを読み込む　▸</button><button type="button" id="wide">全画面で開始</button></div>
 <div id="meter" role="progressbar" aria-label="ゲームの読み込み" aria-valuemin="0" aria-valuemax="100" hidden><div id="fill"></div></div>
 <p id="info" role="status" aria-live="polite">この端末に進行を保存します。</p>
@@ -124,9 +140,9 @@ const runStore={toggleWide,status(label){canvas.setAttribute("aria-label",label)
  clear(){try{localStorage.removeItem(saveKey);return true;}catch(_){return false;}}};
 
 let privateKey;
-async function unseal(bytes,purpose) {
+async function unseal(bytes,purpose,key=privateKey) {
  const params={name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(purpose)};
- return crypto.subtle.decrypt(params,privateKey,bytes.subarray(12));
+ return crypto.subtle.decrypt(params,key,bytes.subarray(12));
 }
 async function loadPack(engine) {
  const response=await fetch(packUrl,{credentials:'omit'});
@@ -137,13 +153,27 @@ async function loadPack(engine) {
 enter.disabled=true;
 enter.hidden=true;
 window.addEventListener('hashchange',()=>location.reload());
-(async()=>{
- const fragment=location.hash.slice(1);
- if(!/^[a-f0-9]{64}$/i.test(fragment))return;
- const raw=Uint8Array.from(fragment.match(/../g),v=>parseInt(v,16));
- privateKey=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const bytes=Uint8Array.from(atob('cHdjFEeFTtFWP4ui8C3KsF+/0ei2OlTiI82dWHFXgiH0C3tUJb6i151Va2xC00hkctnm1mkWiKqBLDI39ves20W9+q3rU4oA1XFXR3yZDqvhuvA6fIAJtij3o52lZOc0LA0Zpb07rVuQagsoO74yCFRPhw=='),c=>c.charCodeAt(0));
- const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta')));
+const accessForm=document.getElementById('mobile'), accessBox=document.getElementById('access');
+const lead=document.getElementById('lead'), notice=document.getElementById('notice');
+const decode64=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+const importAccess=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+async function unlockPlayer(text,manual){
+ const token=text.split('#').pop().trim().replace(/^m-/i,'').replace(/[\s-]/g,'').toLowerCase();
+ if(!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(token))throw Error();
+ let raw=Uint8Array.from(token.match(/../g),v=>parseInt(v,16));
+ if(raw.length===16){
+  raw=await unseal(decode64('OaAyPBnxZvfDwdE+MMbBnMQ0sE8NjgwBFSmROD/X0ROUPxMgDYUFiFFroLSNpfA3B0R53Kle83j6SIEP'),'mobile-v1',await importAccess(raw));
+ }
+ const key=await importAccess(raw);
+ const bytes=decode64('cSd8odk3rqDVgwuWSV7M+lKj3Mtm4T/WRDrxYz/irBG3aT25bJdgTfV6ljitySFOWfXRbnm0/KOllqGSoi2d4VecTzfezCR6mf53KLnYoycmptn6Y1IxT/f+eyP8PtrKP8iXuNopcUO/eTTZPpdWNyTUZg==');
+ const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta',key)));
+ privateKey=key;
+ if(manual){
+  const fragment=token.length===32?'m-'+token:token;
+  try{history.replaceState(null,'','#'+fragment);}catch(_){}
+ }
+ accessForm.reset();
+ accessForm.hidden=true;
  window[saveAlias]=runStore;
  window[factorAlias]=factorStore;
  document.title=name;
@@ -151,7 +181,26 @@ window.addEventListener('hashchange',()=>location.reload());
  document.getElementById('lead').textContent='スマートフォンやタブレットは横向きでご利用ください。';
  enter.disabled=false;
  enter.hidden=false;
-})().catch(()=>{info.textContent='専用リンクを確認してください。';});
+}
+function showAccess(invalid){
+ lead.textContent='リンクの一部が省略された場合はこちらから開けます。';
+ accessForm.hidden=false;
+ notice.textContent=invalid?'リンクかコードを確認してください。':'';
+ if(!window.crypto||!window.crypto.subtle){
+  notice.textContent='このページをSafariまたはChromeで開いてください。';
+ }
+}
+accessForm.addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const submit=accessForm.querySelector('button');
+ if(submit.disabled)return;
+ submit.disabled=true;
+ try{await unlockPlayer(accessBox.value,true);}
+ catch(_){showAccess(true);}
+ finally{submit.disabled=false;}
+});
+if(location.hash)unlockPlayer(location.hash,false).catch(()=>showAccess(true));
+else showAccess(false);
 
 let busy=false;
 function failure(reason){
