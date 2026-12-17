@@ -98,12 +98,12 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":98673744,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":113802764,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=c49ff4fd7ee487b3';
+const packUrl='data.bin?rev=7f5599ab4983800641855661';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -203,11 +203,47 @@ async function unseal(bytes,purpose,key=privateKey) {
  const params={name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(purpose)};
  return crypto.subtle.decrypt(params,key,bytes.subarray(12));
 }
-async function loadPack(engine) {
- const response=await fetch(packUrl,{credentials:'omit'});
- if(!response.ok)throw Error('データを取得できません。');
- const packed=await unseal(new Uint8Array(await response.arrayBuffer()),'pack');
- await engine.preloadFile(packed,pack);
+const pieces=["data.bin", "data2.bin", "data3.bin"], version='7f5599ab4983800641855661';
+async function readPiece(i,expected,received,retry){
+ const response=await fetch(pieces[i]+'?rev='+version,{credentials:'omit',cache:retry?'reload':'default'});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ let bytes;
+ if(response.body && response.body.getReader){
+  const reader=response.body.getReader();
+  bytes=new Uint8Array(expected+28);
+  let pos=0;
+  try{
+   for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    if(pos+value.byteLength>bytes.length){await reader.cancel();throw Error('Invalid length');}
+    bytes.set(value,pos);pos+=value.byteLength;
+    received(Math.min(pos,expected));
+   }
+  }finally{reader.releaseLock();}
+  if(pos!==bytes.length)throw Error('Incomplete');
+ }else{
+  bytes=new Uint8Array(await response.arrayBuffer());
+  if(bytes.byteLength!==expected+28)throw Error('Incomplete');
+ }
+ return new Uint8Array(await unseal(bytes,'pack/'+version+'/'+i));
+}
+async function loadPack(engine,received){
+ const size=config.fileSizes[pack], step=Math.ceil(size/pieces.length);
+ const packed=new Uint8Array(size);
+ for(let i=0;i<pieces.length;i++){
+  const offset=i*step, expected=Math.min(step,size-offset);
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const part=await readPiece(i,expected,n=>received(offset+n),attempt===1);
+    packed.set(part,offset);received(offset+part.byteLength);
+    break;
+   }catch(e){
+    if(attempt)throw Error('データ '+(i+1)+'/'+pieces.length+' を取得できません。通信環境を確認して再読み込みしてください。');
+   }
+  }
+ }
+ await engine.preloadFile(packed.buffer,pack);
 }
 enter.disabled=true;
 enter.hidden=true;
@@ -221,10 +257,10 @@ async function unlockPlayer(text,manual){
  if(!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(token))throw Error();
  let raw=Uint8Array.from(token.match(/../g),v=>parseInt(v,16));
  if(raw.length===16){
-  raw=await unseal(decode64('NRSSx6G/G8WVl8bRP5hs+r2fyKZUbTLDZh+PufFsmefofA4HooTUyEgdiJhsFMMLbbVZN1hh0wLTv8fW'),'mobile-v1',await importAccess(raw));
+  raw=await unseal(decode64('j/0LvGrP6ayUkJ7hLXtqHSLy7hN1L/e77DKx9Q8cpUj139mmupAihCCLPaeEyERXQBZ2amvQ1yYr60Kx'),'mobile-v1',await importAccess(raw));
  }
  const key=await importAccess(raw);
- const bytes=decode64('V2kLmDrNJ727K2+/0GtWwIyfA9JC/5U436MxquiJIU2JkIs9s3/xbJziGvVHxi6bW8PxY/KAkWskAKcZWvfB2kqe8SUZJ2inZ4SCtO/X7E6YCQJoyZPMxel099DVsITN/T6W7OyA9/f9h04pneduz5ypsA==');
+ const bytes=decode64('b7RAeG/wbg1de7yA31b0WeUFg/gztDG9Am/FDRs7JrxSaV1MeeRA72dA4L3ZNloi3X1bwgWhjIcNTynLXdChPHZMoviMiTKSKaZrh2ipyl6hM8U7LcAMZr2NSVIoZR03Tm5E6vTc64pRszLeNNhzmV1rBIw=');
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta',key)));
  privateKey=key;
  if(manual){
@@ -280,8 +316,22 @@ enter.onclick=async function(){
    audio.resume().catch(()=>{});
   } catch(e) { console.warn('Audio setup',e); }
   let pct=-1;
-  const engine=new Engine({...config,onProgress(done,total){if(total>0){const n=Math.min(100,Math.floor(100*done/total));if(n===pct)return;pct=n;fill.style.width=Math.max(3,n)+'%';meter.setAttribute('aria-valuenow',String(n));info.textContent=n<100?'ゲーム素材を読み込み中　'+n+'%':'ゲームを準備しています…';}}});
-  await Promise.all([engine.init(config.executable),loadPack(engine)]);
+  function progress(done,total){
+   if(!total)return;
+   const n=Math.min(99,Math.floor(100*done/total));
+   if(n<=pct)return;
+   pct=n;fill.style.width=Math.max(3,n)+'%';meter.setAttribute('aria-valuenow',String(n));
+   info.textContent='ゲーム素材を読み込み中　'+n+'%';
+  }
+  
+  let runtimeBytes=0,packBytes=0;
+  const wasmSize=config.fileSizes[config.executable+'.wasm'];
+  function reportProgress(){progress(runtimeBytes+packBytes,wasmSize+config.fileSizes[pack]);}
+  const engine=new Engine({...config,onProgress(done){runtimeBytes=Math.min(wasmSize,done);reportProgress();}});
+
+  await Promise.all([engine.init(config.executable),loadPack(engine,n=>{packBytes=n;reportProgress();})]);
+  pct=100;fill.style.width='100%';meter.setAttribute('aria-valuenow','100');
+  info.textContent='ゲームを準備しています…';
   await engine.start({args:['--main-pack',pack,...config.args]});
   canvas.focus({preventScroll:true});boot.hidden=true;document.body.classList.add('playing');
  }catch(err){failure(err&&err.message||err);}
