@@ -98,12 +98,12 @@ button:focus-visible {outline:3px solid #ffdb89;outline-offset:4px}button:disabl
 <script>
 'use strict';
 const canvas=document.getElementById('canvas'), boot=document.getElementById('boot'), enter=document.getElementById('enter'), info=document.getElementById('info'), meter=document.getElementById('meter'), fill=document.getElementById('fill');
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":113802764,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":113805756,"index.wasm":38034280},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
 config.canvasResizePolicy=0;
 config.canvas=canvas;
 // Keep the virtual pack name unchanged, but request a new URL on each release.
 const pack=config.executable+'.pck';
-const packUrl='data.bin?rev=7f5599ab4983800641855661';
+const packUrl='data.bin?rev=b122143d3544c2a31aeb9016';
 config.fileSizes[packUrl]=config.fileSizes[pack];
 const threaded=false;
 // A synchronous origin-local save survives iOS tab suspension; no data leaves this browser.
@@ -203,7 +203,7 @@ async function unseal(bytes,purpose,key=privateKey) {
  const params={name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(purpose)};
  return crypto.subtle.decrypt(params,key,bytes.subarray(12));
 }
-const pieces=["data.bin", "data2.bin", "data3.bin"], version='7f5599ab4983800641855661';
+const pieces=["data.bin", "data2.bin", "data3.bin"], version='b122143d3544c2a31aeb9016';
 async function readPiece(i,expected,received,retry){
  const response=await fetch(pieces[i]+'?rev='+version,{credentials:'omit',cache:retry?'reload':'default'});
  if(!response.ok)throw Error('HTTP '+response.status);
@@ -257,10 +257,10 @@ async function unlockPlayer(text,manual){
  if(!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(token))throw Error();
  let raw=Uint8Array.from(token.match(/../g),v=>parseInt(v,16));
  if(raw.length===16){
-  raw=await unseal(decode64('j/0LvGrP6ayUkJ7hLXtqHSLy7hN1L/e77DKx9Q8cpUj139mmupAihCCLPaeEyERXQBZ2amvQ1yYr60Kx'),'mobile-v1',await importAccess(raw));
+  raw=await unseal(decode64('mhdM2lnEKM1w3IBe8Dk/xmMUkpQsyNrUo3RUdG8MG75H+O0C6pevWULcn4CCNY+6Sf2yGW4+dN9Vg/a+'),'mobile-v1',await importAccess(raw));
  }
  const key=await importAccess(raw);
- const bytes=decode64('b7RAeG/wbg1de7yA31b0WeUFg/gztDG9Am/FDRs7JrxSaV1MeeRA72dA4L3ZNloi3X1bwgWhjIcNTynLXdChPHZMoviMiTKSKaZrh2ipyl6hM8U7LcAMZr2NSVIoZR03Tm5E6vTc64pRszLeNNhzmV1rBIw=');
+ const bytes=decode64('UwFLGQX1mMNKWBFzfGW54ZKepBegHAV8YN1WH0JAAxOEb2cGGSvSiNlmcGotufeheUGWifGlcIdA1uZmu5znDYxauosEFZ48S/x+mlDpo+5CS38sBoDn08CGsduJioX566JQWLBpqlYKN5+n2N44Eg9XN2c=');
  const [name,saveAlias,factorAlias]=JSON.parse(new TextDecoder().decode(await unseal(bytes,'meta',key)));
  privateKey=key;
  if(manual){
